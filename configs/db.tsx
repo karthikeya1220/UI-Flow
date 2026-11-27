@@ -1,43 +1,20 @@
-import { drizzle as drizzleNeon } from 'drizzle-orm/neon-http';
-import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
+import { drizzle } from 'drizzle-orm/neon-http';
 import { neonConfig } from '@neondatabase/serverless';
 
-declare global {
-    // eslint-disable-next-line no-var
-    var _postgresClient: ReturnType<typeof postgres> | undefined;
-    // eslint-disable-next-line no-var
-    var _drizzleDb: any | undefined;
-}
+// Ensure the driver connects directly to host /sql rather than routing to obsolete api proxy
+neonConfig.fetchEndpoint = (host: string) => `https://${host}/sql`;
+
+let dbInstance: ReturnType<typeof drizzle> | null = null;
 
 function getDb() {
-    if (!globalThis._drizzleDb) {
+    if (!dbInstance) {
         const connectionString = process.env.DATABASE_URL || process.env.NEXT_PUBLIC_NEON_DB_CONNECTION_STRING;
         if (!connectionString) {
             throw new Error('Database connection string is not configured');
         }
-
-        const isNeonHttp = connectionString.includes('.neon.tech') &&
-            !connectionString.includes('supabase.com') &&
-            !connectionString.includes(':6543');
-
-        if (isNeonHttp) {
-            neonConfig.fetchEndpoint = (host: string) => `https://${host}/sql`;
-            globalThis._drizzleDb = drizzleNeon(connectionString);
-        } else {
-            // Supabase connection pooler / standard PostgreSQL
-            // prepare: false is required for connection poolers (PgBouncer / Supavisor on port 6543)
-            if (!globalThis._postgresClient) {
-                globalThis._postgresClient = postgres(connectionString, {
-                    prepare: false,
-                    max: 10,
-                    idle_timeout: 20,
-                });
-            }
-            globalThis._drizzleDb = drizzlePostgres(globalThis._postgresClient);
-        }
+        dbInstance = drizzle(connectionString);
     }
-    return globalThis._drizzleDb;
+    return dbInstance;
 }
 
 // Proxy so `import { db } from "@/configs/db"` keeps working unchanged
@@ -51,4 +28,3 @@ export const db = new Proxy({} as any, {
         return value;
     }
 });
-

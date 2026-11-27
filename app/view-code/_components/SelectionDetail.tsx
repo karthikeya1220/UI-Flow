@@ -11,6 +11,7 @@ function SelectionDetail({ record, regenrateCode, isReady }: {
     regenrateCode: () => void,
     isReady: boolean 
 }) {
+    const [imgError, setImgError] = React.useState(false);
     const modelObj = record?.model ? Constants.AiModelList.find(x => x.name === record.model || x.modelName === record.model) : null;
 
     return (
@@ -25,13 +26,22 @@ function SelectionDetail({ record, regenrateCode, isReady }: {
                         </div>
                     </div>
                     <div className="p-3 bg-paper-deep/20">
-                        <Image
-                            src={record.imageUrl}
-                            alt="Wireframe preview"
-                            width={400}
-                            height={300}
-                            className="w-full h-auto max-h-52 object-contain rounded bg-white border border-hairline"
-                        />
+                        {imgError ? (
+                            <div className="w-full h-32 flex flex-col items-center justify-center text-ink-soft/40 gap-2 bg-paper rounded border border-hairline">
+                                <Layers className="w-8 h-8" />
+                                <span className="font-mono text-xs">Preview unavailable</span>
+                            </div>
+                        ) : (
+                            <Image
+                                src={record.imageUrl}
+                                alt="Wireframe preview"
+                                width={400}
+                                height={300}
+                                unoptimized
+                                onError={() => setImgError(true)}
+                                className="w-full h-auto max-h-52 object-contain rounded bg-white border border-hairline"
+                            />
+                        )}
                     </div>
                 </div>
             )}

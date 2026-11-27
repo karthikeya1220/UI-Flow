@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
         const supabase = await createServerSupabaseClient();
         const { data, error } = await supabase.storage
             .from('wireframes')
-            .createSignedUrl(path, 3600);
+            .createSignedUrl(path, 604800);
 
         if (error || !data?.signedUrl) {
             throw new AppError(error?.message || 'Failed to generate signed URL', 500);

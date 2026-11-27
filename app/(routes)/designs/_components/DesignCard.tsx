@@ -4,9 +4,10 @@ import Constants from '@/data/Constants'
 import { Code2, Calendar, ArrowRight, Clock, FileCode2 } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
-import React from 'react'
+import React, { useState } from 'react'
 
 function DesignCard({ item, viewMode = 'grid' }: { item: any, viewMode?: 'grid' | 'list' }) {
+    const [imgError, setImgError] = useState(false);
     const modelObj = item && Constants.AiModelList.find((x) => x.name === item?.model || x.modelName === item?.model);
     const createdDate = item?.createdAt ? new Date(item.createdAt).toLocaleDateString(undefined, {
         month: 'short',
@@ -21,12 +22,14 @@ function DesignCard({ item, viewMode = 'grid' }: { item: any, viewMode?: 'grid' 
             <div className="group bg-card rounded-lg hover:border-ink/50 transition-all border border-hairline overflow-hidden p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
                 <div className="flex items-center gap-4 w-full sm:w-auto">
                     <div className="w-24 h-20 bg-paper-deep rounded-md overflow-hidden flex-shrink-0 border border-hairline flex items-center justify-center">
-                        {item?.imageUrl ? (
+                        {item?.imageUrl && !imgError ? (
                             <Image
                                 src={item.imageUrl}
                                 alt="Wireframe thumbnail"
                                 width={120}
                                 height={90}
+                                unoptimized
+                                onError={() => setImgError(true)}
                                 className="w-full h-full object-cover"
                             />
                         ) : (
@@ -66,12 +69,14 @@ function DesignCard({ item, viewMode = 'grid' }: { item: any, viewMode?: 'grid' 
             <div>
                 {/* Image Preview Banner */}
                 <div className="relative h-44 bg-paper-deep border-b border-hairline overflow-hidden">
-                    {item?.imageUrl ? (
+                    {item?.imageUrl && !imgError ? (
                         <Image
                             src={item.imageUrl}
                             alt="Wireframe thumbnail"
                             width={400}
                             height={250}
+                            unoptimized
+                            onError={() => setImgError(true)}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                     ) : (

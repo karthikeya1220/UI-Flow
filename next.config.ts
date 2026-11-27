@@ -5,8 +5,15 @@ const nextConfig: NextConfig = {
   reactStrictMode: false,
   images: {
     domains: [
-      'jwphfqkxlkrdnzozrjoe.supabase.co' // Your Supabase project domain
-    ]
+      'jwphfqkxlkrdnzozrjoe.supabase.co'
+    ],
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: '**.supabase.co',
+        pathname: '/storage/v1/**',
+      },
+    ],
   }
 };
 

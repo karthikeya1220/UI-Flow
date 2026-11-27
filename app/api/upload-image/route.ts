@@ -76,10 +76,10 @@ export async function POST(req: NextRequest) {
             throw new AppError(`Storage upload failed: ${uploadError.message}`, 500);
         }
 
-        // 5. Generate signed URL with 1-hour expiration
+        // 5. Generate signed URL with 7 days expiration (604800 seconds)
         const { data: signedData, error: signError } = await supabase.storage
             .from('wireframes')
-            .createSignedUrl(storagePath, 3600);
+            .createSignedUrl(storagePath, 604800);
 
         if (signError || !signedData?.signedUrl) {
             console.error('Failed to create signed URL:', signError);

@@ -176,6 +176,7 @@ function ImageUpload() {
                                     alt="Wireframe preview"
                                     width={500}
                                     height={380}
+                                    unoptimized
                                     className="w-full h-72 object-contain rounded"
                                 />
                                 <button

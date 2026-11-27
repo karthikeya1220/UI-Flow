@@ -4,6 +4,49 @@ import { and, desc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { AppError, handleApiError, validateRequest, rateLimitCheck } from "@/lib/error-handling";
 import { requireAuthUser } from "@/lib/auth";
+import { createClient as createServerSupabaseClient } from "@/lib/supabase/server";
+
+async function refreshSignedUrlIfNeeded(imageUrl: string | null | undefined): Promise<string | null | undefined> {
+    if (!imageUrl || typeof imageUrl !== 'string') return imageUrl;
+    if (!imageUrl.includes('/storage/v1/object/sign/wireframes/')) return imageUrl;
+
+    try {
+        const urlObj = new URL(imageUrl);
+        const token = urlObj.searchParams.get('token');
+        let needsRefresh = !token;
+
+        if (token) {
+            try {
+                const parts = token.split('.');
+                if (parts.length >= 2) {
+                    const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf-8'));
+                    if (payload.exp && payload.exp * 1000 < Date.now() + 600000) {
+                        needsRefresh = true;
+                    }
+                }
+            } catch {
+                needsRefresh = true;
+            }
+        }
+
+        if (needsRefresh) {
+            const match = imageUrl.match(/\/storage\/v1\/object\/sign\/wireframes\/([^?]+)/);
+            if (match && match[1]) {
+                const filePath = decodeURIComponent(match[1]);
+                const supabase = await createServerSupabaseClient();
+                const { data, error } = await supabase.storage
+                    .from('wireframes')
+                    .createSignedUrl(filePath, 604800);
+                if (!error && data?.signedUrl) {
+                    return data.signedUrl;
+                }
+            }
+        }
+    } catch {
+        // Fallback silently if refresh cannot be completed
+    }
+    return imageUrl;
+}
 
 export async function POST(req: NextRequest) {
     try {
@@ -64,10 +107,21 @@ export async function GET(req: Request) {
             if (!result[0]) {
                 throw new AppError('Wireframe not found or access denied', 404);
             }
+
+            const record: any = result[0];
+            const refreshedUrl = await refreshSignedUrlIfNeeded(record.imageUrl);
+            if (refreshedUrl && refreshedUrl !== record.imageUrl) {
+                try {
+                    await db.update(WireframeToCodeTable)
+                        .set({ imageUrl: refreshedUrl })
+                        .where(eq(WireframeToCodeTable.id, record.id));
+                } catch {}
+                record.imageUrl = refreshedUrl;
+            }
             
             return NextResponse.json({
                 success: true,
-                data: result[0]
+                data: record
             });
         } else {
             // Retrieve all projects owned by the authenticated user
@@ -76,10 +130,25 @@ export async function GET(req: Request) {
                 .where(eq(WireframeToCodeTable.user_id, dbUser.id))
                 .orderBy(desc(WireframeToCodeTable.id));
             
+            const refreshedData = await Promise.all(
+                result.map(async (record: any) => {
+                    const refreshedUrl = await refreshSignedUrlIfNeeded(record.imageUrl);
+                    if (refreshedUrl && refreshedUrl !== record.imageUrl) {
+                        try {
+                            await db.update(WireframeToCodeTable)
+                                .set({ imageUrl: refreshedUrl })
+                                .where(eq(WireframeToCodeTable.id, record.id));
+                        } catch {}
+                        return { ...record, imageUrl: refreshedUrl };
+                    }
+                    return record;
+                })
+            );
+
             return NextResponse.json({
                 success: true,
-                data: result,
-                count: result.length
+                data: refreshedData,
+                count: refreshedData.length
             });
         }
 
